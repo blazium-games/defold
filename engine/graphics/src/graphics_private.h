@@ -310,6 +310,7 @@ namespace dmGraphics
         uint32_t                           m_DisableDepthStencil       : 1;
         uint32_t                           m_OffscreenTargetBound      : 1;
         uint32_t                           m_BackbufferColor0Discarded : 1;
+        uint32_t                           m_ImplicitColor0Clear       : 1; // Load-action clear during a tracked draw or clear.
         uint32_t                           m_DepthStencilWarningIssued : 1;
     };
 

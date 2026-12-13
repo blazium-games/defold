@@ -3165,26 +3165,29 @@ namespace dmGraphics
 
     static void DrawAndTrackColor(HContext context, PrimitiveType prim_type, uint32_t first, uint32_t count, uint32_t instance_count)
     {
+        context->m_ImplicitColor0Clear = 0;
         g_functions.m_Draw(context, prim_type, first, count, instance_count);
-        if (count)
+        if (count || context->m_ImplicitColor0Clear)
         {
-            MarkColor0Written(context, false);
+            MarkColor0Written(context, context->m_ImplicitColor0Clear);
         }
     }
 
     static void DrawElementsAndTrackColor(HContext context, PrimitiveType prim_type, uint32_t first, uint32_t count, Type type, HIndexBuffer index_buffer, uint32_t instance_count)
     {
+        context->m_ImplicitColor0Clear = 0;
         g_functions.m_DrawElements(context, prim_type, first, count, type, index_buffer, instance_count);
-        if (count)
+        if (count || context->m_ImplicitColor0Clear)
         {
-            MarkColor0Written(context, false);
+            MarkColor0Written(context, context->m_ImplicitColor0Clear);
         }
     }
 
     static void ClearAndTrackColor(HContext context, uint32_t flags, uint8_t red, uint8_t green, uint8_t blue, uint8_t alpha, float depth, uint32_t stencil)
     {
+        context->m_ImplicitColor0Clear = 0;
         g_functions.m_Clear(context, flags, red, green, blue, alpha, depth, stencil);
-        if (flags & BUFFER_TYPE_COLOR0_BIT)
+        if ((flags & BUFFER_TYPE_COLOR0_BIT) || context->m_ImplicitColor0Clear)
         {
             MarkColor0Written(context, true);
         }
