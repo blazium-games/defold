@@ -229,7 +229,7 @@ namespace dmGraphics
 
         uint16_t       m_Width;
         uint16_t       m_Height;
-        const uint16_t m_Id;
+        const uint32_t m_Id;
         uint32_t       m_Destroyed            : 1;
         uint32_t       m_IsBound              : 1;
         uint32_t       m_HasPendingClearColor : 1;

@@ -163,6 +163,14 @@ TEST_F(MetalArgumentBufferTest, OversizedAllocationsGrowUnusedBuffers)
     dmPlatform::DeleteWindow(window);
 }
 
+// Truncating an offscreen ID to 16 bits would make target 65536 look like the backbuffer.
+TEST(MetalRenderTarget, PreservesFullId)
+{
+    const uint32_t id = UINT16_MAX + 1u;
+    dmGraphics::MetalRenderTarget target(id);
+    ASSERT_EQ(id, target.m_Id);
+}
+
 class MetalRenderTargetTest : public jc_test_base_class
 {
     public:
@@ -308,7 +316,11 @@ class MetalReadbackTest : public jc_test_base_class
     void TearDown() override
     {
         dmGraphics::SetRenderTarget(m_Context, 0, dmGraphics::RenderTargetBindingParams());
-        dmGraphics::DeleteRenderTarget(m_Context, m_Target);
+        if (m_Target)
+        {
+            dmGraphics::DeleteRenderTarget(m_Context, m_Target);
+        }
+
         dmGraphics::Flip(m_Context);
         dmGraphics::DeleteContext(m_Context);
         JobSystemDestroy(m_JobContext);
@@ -318,6 +330,23 @@ class MetalReadbackTest : public jc_test_base_class
     }
 
 };
+
+// Deleting a bound target must finish its deferred stores before releasing the target.
+TEST_F(MetalReadbackTest, DeleteActiveTarget)
+{
+    using namespace dmGraphics;
+    MetalContext* metal = (MetalContext*)m_Context;
+    BeginFrame(m_Context);
+    SetRenderTarget(m_Context, m_Target, RenderTargetBindingParams());
+    // Clearing only COLOR0 starts an encoder with a deferred store for COLOR1.
+    Clear(m_Context, BUFFER_TYPE_COLOR0_BIT, 0, 0, 255, 255, 1.0f, 0);
+    ASSERT_TRUE(metal->m_RenderTargetBound);
+    DeleteRenderTarget(m_Context, m_Target);
+    m_Target = 0;
+    EXPECT_FALSE(metal->m_RenderTargetBound);
+    EXPECT_FALSE(metal->m_BaseContext.m_OffscreenTargetBound);
+    EXPECT_EQ(metal->m_MainRenderTarget, metal->m_CurrentRenderTarget);
+}
 
 // Reading the window during an offscreen pass must preserve the window's MSAA samples for later rendering.
 TEST_F(MetalReadbackTest, FallbackMSAAReadbackPreservesWindow)

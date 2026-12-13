@@ -4783,19 +4783,6 @@ namespace dmGraphics
         return StoreAssetInContainer(context->m_BaseContext.m_AssetHandleContainer, rt, ASSET_TYPE_RENDER_TARGET);
     }
 
-    static void MetalDeleteRenderTarget(HContext _context, HRenderTarget render_target)
-    {
-        MetalContext* context = (MetalContext*) _context;
-        MetalRenderTarget* rt = GetAssetFromContainer<MetalRenderTarget>(context->m_BaseContext.m_AssetHandleContainer, render_target);
-        {
-            DM_MUTEX_OPTIONAL_SCOPED_LOCK(context->m_BaseContext.m_AssetHandleContainerMutex);
-            context->m_BaseContext.m_AssetHandleContainer.Release(render_target);
-        }
-
-        DeleteMetalRenderTargetTextures(_context, rt);
-        delete rt;
-    }
-
     static void MetalSetRenderTarget(HContext _context, HRenderTarget render_target, const RenderTargetBindingParams& params)
     {
         MetalContext* context = (MetalContext*) _context;
@@ -4825,6 +4812,25 @@ namespace dmGraphics
         context->m_BaseContext.m_OffscreenTargetBound = new_rt != context->m_MainRenderTarget;
         context->m_ViewportChanged = 1;
         context->m_ScissorChanged = 1;
+    }
+
+    static void MetalDeleteRenderTarget(HContext _context, HRenderTarget render_target)
+    {
+        MetalContext* context = (MetalContext*) _context;
+        if (context->m_CurrentRenderTarget == render_target)
+        {
+            // End the pass while its attachment store actions are still available.
+            MetalSetRenderTarget(_context, 0, RenderTargetBindingParams());
+        }
+
+        MetalRenderTarget* rt = GetAssetFromContainer<MetalRenderTarget>(context->m_BaseContext.m_AssetHandleContainer, render_target);
+        {
+            DM_MUTEX_OPTIONAL_SCOPED_LOCK(context->m_BaseContext.m_AssetHandleContainerMutex);
+            context->m_BaseContext.m_AssetHandleContainer.Release(render_target);
+        }
+
+        DeleteMetalRenderTargetTextures(_context, rt);
+        delete rt;
     }
 
     static void MetalSetRenderTargetSize(HContext _context, HRenderTarget render_target, uint32_t width, uint32_t height)
