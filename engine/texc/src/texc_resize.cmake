@@ -1,5 +1,4 @@
-# Both texc and screenshot can be configured independently. Embed the resize
-# objects in each archive so Extender needs no additional library.
+# Embed the raw RGBA8 resizer in a consumer without the texture compiler or its encoders.
 include(simd)
 
 set(TEXC_RESIZE_DIR "${CMAKE_CURRENT_LIST_DIR}")
@@ -46,9 +45,6 @@ function(texc_add_objects group target variant)
       set_target_properties(${_kernel_target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
       texc_disable_lto(${_kernel_target})
       defold_target_simd_x86_isa(${_kernel_target} "${_isa}")
-      if(variant STREQUAL "scalar")
-        target_compile_definitions(${_kernel_target} PRIVATE ${TEXC_SIMD_DEFINES})
-      endif()
     endforeach()
     if(NOT "${_shared_target}" STREQUAL "${target}")
       defold_target_skip_sanitizer(${_shared_target})
@@ -58,10 +54,30 @@ function(texc_add_objects group target variant)
   set(${group}_SHARED_OBJECTS ${${group}_SHARED_OBJECTS} $<TARGET_OBJECTS:${_shared_target}> PARENT_SCOPE)
 endfunction()
 
-set(TEXC_RESIZE_OBJECTS)
-set(TEXC_RESIZE_SHARED_OBJECTS)
-texc_add_objects(TEXC_RESIZE texc_resize scalar
+set(TEXC_RESIZE_KERNEL_OBJECTS)
+set(TEXC_RESIZE_KERNEL_SHARED_OBJECTS)
+texc_add_objects(TEXC_RESIZE_KERNEL texc_resize scalar
   "${TEXC_RESIZE_DIR}/texc_resize.cpp" "${TEXC_RESIZE_DIR}/texc_resize_scalar.cpp")
 foreach(_variant IN LISTS TEXC_SIMD_VARIANTS)
-  texc_add_objects(TEXC_RESIZE texc_resize_${_variant} "${_variant}" "${TEXC_RESIZE_DIR}/texc_simd_resize.cpp")
+  if(_variant STREQUAL "avx512")
+    set(_width 512)
+  elseif(_variant STREQUAL "avx2")
+    set(_width 256)
+  else()
+    set(_width 128)
+  endif()
+  texc_add_objects(TEXC_RESIZE_KERNEL texc_resize_${_variant} "${_variant}" "${TEXC_RESIZE_DIR}/texc_simd_${_width}.cpp")
 endforeach()
+
+# Texc builds the full dispatch table with its core sources. Other consumers
+# share the same kernels but only register the RGBA8 entry points.
+if(NOT TARGET texc_resize_dispatch)
+  add_library(texc_resize_dispatch OBJECT EXCLUDE_FROM_ALL "${TEXC_RESIZE_DIR}/texc_simd.cpp")
+  target_link_libraries(texc_resize_dispatch PRIVATE defold_sdk)
+  target_include_directories(texc_resize_dispatch PRIVATE "${DEFOLD_HOME}/engine/dlib/src")
+  target_compile_definitions(texc_resize_dispatch PRIVATE DM_TEXC_RESIZE_ONLY ${TEXC_SIMD_DEFINES})
+  set_target_properties(texc_resize_dispatch PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  texc_disable_lto(texc_resize_dispatch)
+  defold_target_simd_x86_isa(texc_resize_dispatch SSE2)
+endif()
+set(TEXC_RESIZE_OBJECTS ${TEXC_RESIZE_KERNEL_OBJECTS} $<TARGET_OBJECTS:texc_resize_dispatch>)

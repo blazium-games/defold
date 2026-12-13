@@ -15,16 +15,20 @@
 #ifndef DM_TEXC_RESIZE_H
 #define DM_TEXC_RESIZE_H
 
+#include <dlib/simd/simd.h>
 #include <stddef.h>
 #include <stdint.h>
 
 namespace dmTexc
 {
-    // Match the dimension range accepted by the BasisU resampler.
     static const uint32_t MAX_RESIZE_DIMENSION = 16384;
 
-    // Caller owns non-overlapping RGBA8 buffers. Returns false for invalid dimensions or allocation failure.
-    bool ResizeRGBA8(const uint8_t* source, uint32_t source_width, uint32_t source_height, uint8_t* destination, uint32_t width, uint32_t height);
+    // Lanczos4 on non-overlapping RGBA8 buffers. All dimensions must be in [1, MAX_RESIZE_DIMENSION].
+    // Returns false if a dimension is invalid or scratch allocation fails.
+    typedef bool (*ResizeRGBA8Fn)(const uint8_t* source, uint32_t source_width, uint32_t source_height, uint8_t* destination, uint32_t width, uint32_t height);
+
+    // Standalone consumers select once with SimdGetVersion() and retain the result.
+    ResizeRGBA8Fn GetResizeRGBA8Fn(dsimd_version_t version);
 
     struct ResizeTap
     {
@@ -58,33 +62,6 @@ namespace dmTexc
     // Owns coefficients and scratch storage; callers own non-overlapping input/output RGBA8 buffers.
     // Returns false for invalid dimensions or allocation failure.
     bool ResizeRGBA8WithKernels(const uint8_t*, uint32_t, uint32_t, uint8_t*, uint32_t, uint32_t, const ResizeKernels*);
-
-    typedef bool (*ResizeRGBA8Fn)(const uint8_t*, uint32_t, uint32_t, uint8_t*, uint32_t, uint32_t);
-
-    namespace Scalar
-    {
-        bool ResizeRGBA8(const uint8_t*, uint32_t, uint32_t, uint8_t*, uint32_t, uint32_t);
-    }
-    namespace SSE3
-    {
-        bool ResizeRGBA8(const uint8_t*, uint32_t, uint32_t, uint8_t*, uint32_t, uint32_t);
-    }
-    namespace SSE42
-    {
-        bool ResizeRGBA8(const uint8_t*, uint32_t, uint32_t, uint8_t*, uint32_t, uint32_t);
-    }
-    namespace AVX2
-    {
-        bool ResizeRGBA8(const uint8_t*, uint32_t, uint32_t, uint8_t*, uint32_t, uint32_t);
-    }
-    namespace AVX512
-    {
-        bool ResizeRGBA8(const uint8_t*, uint32_t, uint32_t, uint8_t*, uint32_t, uint32_t);
-    }
-    namespace NEON
-    {
-        bool ResizeRGBA8(const uint8_t*, uint32_t, uint32_t, uint8_t*, uint32_t, uint32_t);
-    }
 } // namespace dmTexc
 
 #endif // DM_TEXC_RESIZE_H

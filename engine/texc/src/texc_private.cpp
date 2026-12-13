@@ -18,67 +18,27 @@
 #include "texc.h"
 #include "texc_private.h"
 #include "texc_pixel.h"
-#include "texc_simd.h"
 #include <dlib/log.h>
 #include <dlib/math.h>
 
 namespace dmTexc
 {
-    static PreMultiplyAlphaFn    g_PreMultiplyAlpha = Scalar::PreMultiplyAlpha;
-    static ConvertPreviewFn      g_ConvertPreview = Scalar::ConvertPreview;
-    static ResizeRGBA32FPixelsFn g_ResizeRGBA32FPixels = Scalar::ResizeRGBA32FPixels;
-
+    // Select all operations together at library load, before native and JNI calls.
+    static const SimdKernels* const g_SimdKernels = GetTexcKernels();
 #if defined(DM_TEXC_HAS_NEON)
-    static bool g_UseNeon = false;
+    static const bool g_UseNeon = g_SimdKernels->m_Version == DSIMD_VERSION_NEON;
 #endif
 
-    static int TexcSetupSimd()
+    void PreMultiplyAlpha(uint8_t* data, uint32_t width, uint32_t height)
     {
-        struct Kernels
-        {
-            dsimd_version_t       m_Version;
-            PreMultiplyAlphaFn    m_PreMultiply;
-            ConvertPreviewFn      m_Preview;
-            ResizeRGBA32FPixelsFn m_ResizeHDR;
-        };
-        static const Kernels kernels[] = {
-#if defined(DM_TEXC_HAS_AVX512)
-            { DSIMD_VERSION_AVX512, AVX512::PreMultiplyAlpha, AVX512::ConvertPreview, AVX512::ResizeRGBA32FPixels },
-#endif
-#if defined(DM_TEXC_HAS_AVX2)
-            { DSIMD_VERSION_AVX2, AVX2::PreMultiplyAlpha, AVX2::ConvertPreview, AVX2::ResizeRGBA32FPixels },
-#endif
-#if defined(DM_TEXC_HAS_SSE42)
-            { DSIMD_VERSION_SSE42, SSE42::PreMultiplyAlpha, SSE42::ConvertPreview, SSE42::ResizeRGBA32FPixels },
-#endif
-#if defined(DM_TEXC_HAS_SSE3)
-            { DSIMD_VERSION_SSE3, SSE3::PreMultiplyAlpha, SSE3::ConvertPreview, SSE3::ResizeRGBA32FPixels },
-#endif
-#if defined(DM_TEXC_HAS_NEON)
-            { DSIMD_VERSION_NEON, NEON::PreMultiplyAlpha, NEON::ConvertPreview, NEON::ResizeRGBA32FPixels },
-#endif
-            { DSIMD_VERSION_SCALAR, Scalar::PreMultiplyAlpha, Scalar::ConvertPreview, Scalar::ResizeRGBA32FPixels }
-        };
-        const Kernels& selected = GetSimdKernels(kernels);
-        g_PreMultiplyAlpha = selected.m_PreMultiply;
-        g_ConvertPreview = selected.m_Preview;
-        g_ResizeRGBA32FPixels = selected.m_ResizeHDR;
-#if defined(DM_TEXC_HAS_NEON)
-        g_UseNeon = selected.m_Version == DSIMD_VERSION_NEON;
-#endif
-        static const char* const names[] = { "Scalar", "SSE2", "SSE3", "SSSE3", "SSE4.1", "SSE4.2", "NEON", "Wasm SIMD128", "AVX2", "AVX-512 (F+BW)" };
-        // dmLog may not be initialized during library loading.
-        fprintf(stderr, "INFO:TEXC: Selected %s\n", names[selected.m_Version]);
-        return 0;
+        g_SimdKernels->m_PreMultiply(data, width, height);
     }
 
-    // Select once at library load, before JNI and native callers can enter texc.
-    static int g_TexcSetupSimd = TexcSetupSimd();
-
-    void       PreMultiplyAlpha(uint8_t* data, uint32_t width, uint32_t height)
+    bool ResizeRGBA8(const uint8_t* source, uint32_t source_width, uint32_t source_height, uint8_t* destination, uint32_t width, uint32_t height)
     {
-        g_PreMultiplyAlpha(data, width, height);
+        return g_SimdKernels->m_Resize(source, source_width, source_height, destination, width, height);
     }
+
 
     void RGB565ToRGB888(const uint16_t* data, uint32_t width, uint32_t height, uint8_t* color_rgb)
     {
@@ -415,7 +375,7 @@ namespace dmTexc
             return 0;
         }
 
-        g_ResizeRGBA32FPixels((const float*)image->m_Data, image->m_Width, image->m_Height, (float*)resized->m_Data, width, height);
+        g_SimdKernels->m_ResizeHDR((const float*)image->m_Data, image->m_Width, image->m_Height, (float*)resized->m_Data, width, height);
 
         return resized;
     }
@@ -551,7 +511,7 @@ namespace dmTexc
     // We merge all the required steps to optimize since this blocks the editor UI while this is generated
     void ConvertPremultiplyAndFlip_ABGR8888ToRGBA8888(const uint8_t* input_data, uint8_t* output_data, uint32_t width, uint32_t height)
     {
-        g_ConvertPreview(input_data, output_data, width, height);
+        g_SimdKernels->m_Preview(input_data, output_data, width, height);
     }
 
     void DitherRGBA4444(uint8_t* data, uint32_t width, uint32_t height)

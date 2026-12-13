@@ -50,7 +50,8 @@ namespace dmScreenshot
         bool             m_FlipRows;
     };
 
-    static CaptureJob* g_Job;
+    static CaptureJob*                g_Job;
+    static const dmTexc::ResizeRGBA8Fn g_ResizeRGBA8 = dmTexc::GetResizeRGBA8Fn(SimdGetVersion());
 
     static dmGraphics::HContext GetGraphicsContext()
     {
@@ -190,8 +191,8 @@ namespace dmScreenshot
         if (job->m_ResizeSource)
         {
             // Filter the four channels independently before converting the smaller image to RGBA.
-            bool resized = dmTexc::ResizeRGBA8(job->m_ResizeSource, job->m_SourceWidth, job->m_SourceHeight,
-                                               capture.m_Bytes, capture.m_Width, capture.m_Height);
+            bool resized = g_ResizeRGBA8(job->m_ResizeSource, job->m_SourceWidth, job->m_SourceHeight,
+                                         capture.m_Bytes, capture.m_Width, capture.m_Height);
             free(job->m_ResizeSource);
             job->m_ResizeSource = 0;
             if (!resized)

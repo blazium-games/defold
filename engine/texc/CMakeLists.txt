@@ -29,8 +29,8 @@ endif()
 if(TEXC_IS_DESKTOP)
   include(src/texc_resize.cmake)
 
-  set(TEXC_SIMD_OBJECTS ${TEXC_RESIZE_OBJECTS})
-  set(TEXC_SIMD_SHARED_OBJECTS ${TEXC_RESIZE_SHARED_OBJECTS})
+  set(TEXC_SIMD_OBJECTS ${TEXC_RESIZE_KERNEL_OBJECTS})
+  set(TEXC_SIMD_SHARED_OBJECTS ${TEXC_RESIZE_KERNEL_SHARED_OBJECTS})
   texc_add_objects(TEXC_SIMD texc_simd_scalar scalar "${TEXC_SRC_DIR}/texc_simd_scalar.cpp")
   foreach(_variant IN LISTS TEXC_SIMD_VARIANTS)
     set(_source texc_simd_${_variant}.cpp)
@@ -38,7 +38,7 @@ if(TEXC_IS_DESKTOP)
       set(_source texc_simd_sse.cpp)
     endif()
     texc_add_objects(TEXC_SIMD texc_simd_${_variant} "${_variant}"
-      "${TEXC_SRC_DIR}/${_source}" "${TEXC_SRC_DIR}/texc_simd_hdr.cpp")
+      "${TEXC_SRC_DIR}/${_source}" "${TEXC_SRC_DIR}/texc_simd_resize.cpp")
   endforeach()
 
   find_package(JNI REQUIRED)
@@ -55,6 +55,7 @@ if(TEXC_IS_DESKTOP)
     "${TEXC_SRC_DIR}/texc_enc_basis.cpp"
     "${TEXC_SRC_DIR}/texc_enc_default.cpp"
     "${TEXC_SRC_DIR}/texc_private.cpp"
+    "${TEXC_SRC_DIR}/texc_simd.cpp"
     "${TEXC_SRC_DIR}/texc_ktx2.cpp")
 
   set(TEXC_JAVA_DIR "${CMAKE_CURRENT_BINARY_DIR}/java")
