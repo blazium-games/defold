@@ -80,9 +80,9 @@ Send the `instance_id` as the `X-Screenshot-Instance` header on POST and DELETE.
 
 | Static library | Responsibility |
 | --- | --- |
-| `screenshot` | The `ScreenshotCapture` extension, frame scheduling, readback, pixel buffers, resizing, PNG encoder and atomic file publication. |
+| `screenshot` | The `Screenshot` extension, frame scheduling, readback, pixel buffers, resizing, PNG encoder and atomic file publication. |
 | `screenshot_script` | The `ScriptScreenshot` extension, which adds functions and events to the shared `recorder` Lua table. |
-| `screenshot_service` | The `EngineScreenshot` extension, HTTP routes, OpenAPI metadata, receipts and file ownership. |
+| `screenshot_service` | The `ScreenshotService` extension, HTTP routes, OpenAPI metadata, receipts and file ownership. |
 
 The capture extension runs after post-render drawing and before presentation. The worker resizes the pixels when requested, then swaps red and blue using the graphics readback helper. The screenshot library embeds the RGBA8 resize code shared with `texc`. It works with **Exclude Image** enabled. For PNG output, the worker allocates space for the largest possible encoded file and one filtered row. If allocation fails, the capture reports an error and leaves any existing file intact. The capture limit is 67,108,864 pixels. Shutdown cancels a pending frame and joins an active encoder before releasing capture state. See the [encoder provenance](../../external/fpng/README.md).
 

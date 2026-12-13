@@ -35,7 +35,7 @@ extern "C" void GraphicsAdapterNull();
 
 extern "C" void ScriptRecord();
 #if defined(DM_TEST_SCREENSHOT)
-extern "C" void ScreenshotCapture();
+extern "C" void Screenshot();
 extern "C" void ScriptScreenshot();
 #include "screenshot_test_graphics.h"
 #endif
@@ -771,7 +771,7 @@ int main(int argc, char** argv)
     // Match engine/Extender registration: callbacks traverse the prepended list.
     ScriptRecord();
 #if defined(DM_TEST_SCREENSHOT)
-    ScreenshotCapture();
+    Screenshot();
     ScriptScreenshot();
 #endif
 #if defined(DM_PLATFORM_LINUX)

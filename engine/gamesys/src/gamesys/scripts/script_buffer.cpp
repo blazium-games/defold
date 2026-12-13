@@ -20,12 +20,12 @@
 #include <dlib/buffer.h>
 #include <dlib/dstrings.h>
 #include <dlib/log.h>
-#include <resource/resource.h>
-#include <script/script.h>
 
 #include "script_buffer.h"
 #include "../resources/res_buffer.h"
+#include "../gamesys.h"
 
+#include <dmsdk/script/script.h>
 #include <dmsdk/gamesys/script.h>
 
 extern "C"
@@ -1167,9 +1167,10 @@ namespace dmGameSystem
         uint32_t* m_TypeHash;
     };
 
-    void ScriptBufferRegister(lua_State* L, dmResource::HFactory factory)
+    void ScriptBufferRegister(const ScriptLibContext& context)
     {
-        g_Factory = factory;
+        lua_State* L = context.m_LuaState;
+        g_Factory = context.m_Factory;
         int top = lua_gettop(L);
 
         const uint32_t type_count = 2;

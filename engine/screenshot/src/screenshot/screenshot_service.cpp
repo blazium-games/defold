@@ -612,4 +612,4 @@ static dmExtension::Result RegisterExtension(dmExtension::HExtension extension)
     return dmExtension::RESULT_OK;
 }
 
-DM_DECLARE_EXTENSION(EngineScreenshot, RegisterExtension, 0)
+DM_DECLARE_EXTENSION(ScreenshotService, RegisterExtension, 0)

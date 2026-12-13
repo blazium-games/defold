@@ -1798,7 +1798,7 @@
         (doseq [platform app-manifest/desktop]
           (is (= ["screenshot" "screenshot_script" "screenshot_service"]
                  (get-in saved [:platforms platform :context :excludeLibs])))
-          (is (= ["ScreenshotCapture" "ScriptScreenshot" "EngineScreenshot"]
+          (is (= ["Screenshot" "ScriptScreenshot" "ScreenshotService"]
                  (get-in saved [:platforms platform :context :excludeSymbols])))))
       (g/set-property! node :exclude-record true)
       (g/set-property! node :exclude-screenshots false)

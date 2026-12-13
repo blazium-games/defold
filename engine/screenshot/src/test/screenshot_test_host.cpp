@@ -26,6 +26,7 @@
 #include "screenshot_test_graphics.h"
 #include <script/script.h>
 #include <resource/resource.h>
+#include <gamesys/gamesys.h>
 #include <gamesys/resources/res_render_target.h>
 #include <gamesys/scripts/script_buffer.h>
 #include <screenshot/screenshot_service.h>
@@ -35,9 +36,9 @@
 #include <string.h>
 
 extern "C" void ResourceProviderFile();
-extern "C" void ScreenshotCapture();
+extern "C" void Screenshot();
 extern "C" void ScriptScreenshot();
-extern "C" void EngineScreenshot();
+extern "C" void ScreenshotService();
 
 static dmExtension::Params g_Params;
 static dmWebServer::HServer g_Server;
@@ -312,7 +313,10 @@ int main(int argc, char** argv)
     dmScript::HContext script = dmScript::NewContext(script_params);
     dmScript::Initialize(script);
     g_L = dmScript::GetLuaState(script);
-    dmGameSystem::ScriptBufferRegister(g_L, factory);
+    dmGameSystem::ScriptLibContext script_lib_context;
+    script_lib_context.m_LuaState = g_L;
+    script_lib_context.m_Factory = factory;
+    dmGameSystem::ScriptBufferRegister(script_lib_context);
     lua_pushnumber(g_L, dmScreenshotTest::GetTarget());
     lua_setglobal(g_L, "target");
     const luaL_Reg methods[] = { { 0, 0 } };
@@ -348,9 +352,9 @@ int main(int argc, char** argv)
     handler.m_Handler = TestHandler;
     dmWebServer::AddHandler(g_Server, "/test", &handler);
 
-    ScreenshotCapture();
+    Screenshot();
     ScriptScreenshot();
-    EngineScreenshot();
+    ScreenshotService();
     dmExtension::AppParams app_params;
     ExtensionAppParamsInitialize(&app_params);
     ExtensionParamsInitialize(&g_Params);

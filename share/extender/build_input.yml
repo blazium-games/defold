@@ -1,7 +1,7 @@
 context:
     includes: ['{{dynamo_home}}/include', '{{dynamo_home}}/sdk/include', '{{dynamo_home}}/ext/include']
     # Register capture callbacks first so they run after post-render drawing.
-    symbols: [  "ScriptRecord", "ScreenshotCapture",
+    symbols: [  "ScriptRecord", "Screenshot",
                 "AudioDecoderVorbis",
                 "AudioDecoderWav",
                 "ComponentTypeAnim",
@@ -142,7 +142,7 @@ context:
                 "MoltenVK",
                 "opus", "libopus.lib",
                 "vpx", "vpx.lib"]
-    allowedSymbols: ["EnginePlatform", "LuaDebugger", "EngineRecord", "ScriptRecord", "ScreenshotCapture", "EngineScreenshot", "ScriptScreenshot", "DefaultSoundDevice", "NullSoundDevice", "AudioDecoderWav", "CrashExt", "AudioDecoderVorbis", "AudioDecoderOpus", "GraphicsAdapterWebGPU",
+    allowedSymbols: ["EnginePlatform", "LuaDebugger", "EngineRecord", "ScriptRecord", "Screenshot", "ScriptScreenshot", "ScreenshotService", "DefaultSoundDevice", "NullSoundDevice", "AudioDecoderWav", "CrashExt", "AudioDecoderVorbis", "AudioDecoderOpus", "GraphicsAdapterWebGPU",
                     "ProfilerExt", "ProfilerBasic", "ProfilerJS", "ProfilerRemotery", "GraphicsAdapterOpenGL", "GraphicsAdapterOpenGLES", "GraphicsAdapterVulkan", "GraphicsAdapterMetal", "GraphicsAdapterNull",
                     "LiveUpdateExt", "ScriptBox2DExt", "ScriptBullet3DExt", "ScriptBox3DExt", "ScriptImageExt", "ScriptModelExt", "ScriptTypesExt",
                     "ScriptFont", "ResourceTypeFont", "ResourceTypeTTF",
@@ -364,7 +364,7 @@ platforms:
         systemIncludes:    ["{{env.SYSROOT}}/usr/include/c++/v1"]
         dynamicLibs: []
         symbols:    ["LuaDebugger", "ProfilerRemotery"]
-        excludeSymbols: ["ScriptRecord", "ScreenshotCapture"]
+        excludeSymbols: ["ScriptRecord", "Screenshot"]
         osMinVersion:   "{{env.IOS_VERSION_MIN}}"
         swiftFlags:     ["-swift-version", "{{swiftVersion}}", "-sdk", "{{env.SYSROOT}}"]
         swiftVersion:   "5"
@@ -458,7 +458,7 @@ platforms:
         libs:       []
         dynamicLibs: ["OpenSLES","m","log","c","EGL","GLESv1_CM","GLESv2"]
         symbols:    ["LuaDebugger", "GraphicsAdapterOpenGLES", "GraphicsAdapterVulkan", "ProfilerRemotery", "ScriptComputeExt"]
-        excludeSymbols: ["ScriptRecord", "ScreenshotCapture"]
+        excludeSymbols: ["ScriptRecord", "Screenshot"]
 
     exePrefix: 'lib'
     exeExt: '.so'
@@ -547,7 +547,7 @@ platforms:
         emscriptenLinkFlags: ["INITIAL_MEMORY={{initialMemory}}", "DISABLE_EXCEPTION_CATCHING=1", "ALLOW_UNIMPLEMENTED_SYSCALLS=0", "IMPORTED_MEMORY=1", "EXPORTED_FUNCTIONS=_JSWriteDump,_main,_dmExportedSymbols,_malloc,_free", "EXPORTED_RUNTIME_METHODS=[\"ccall\",\"callMain\",\"UTF8ToString\",\"HEAPU8\",\"stringToNewUTF8\"]", "ERROR_ON_UNDEFINED_SYMBOLS=1", "MAX_WEBGL_VERSION=2", "STACK_SIZE={{stackSize}}", "MIN_FIREFOX_VERSION={{minFirefoxVersion}}", "MIN_SAFARI_VERSION={{minSafariVersion}}", "MIN_CHROME_VERSION={{minChromeVersion}}"]
         libs:       ["idbfs.js"]
         symbols:    ["GraphicsAdapterOpenGL", "ProfilerJS"]
-        excludeSymbols: ["ScriptRecord", "ScreenshotCapture"]
+        excludeSymbols: ["ScriptRecord", "Screenshot"]
     exePrefix:      ''
     exeExt:         '.js'
     shlibRe:        'lib(.+)\.so'

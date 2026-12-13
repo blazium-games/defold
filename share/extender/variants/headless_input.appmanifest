@@ -7,7 +7,7 @@ platforms:
             symbols: ["EnginePlatform"]
             libs: ["sound_null","graphics_null","hid_null","platform_null"]
             excludeLibs: ["record", "record_script", "record_service", "openh264", "screenshot", "screenshot_script", "screenshot_service"]
-            excludeSymbols: ["ScriptRecord", "EngineRecord", "ScreenshotCapture", "ScriptScreenshot", "EngineScreenshot"]
+            excludeSymbols: ["ScriptRecord", "EngineRecord", "Screenshot", "ScriptScreenshot", "ScreenshotService"]
 
     osx:
         context:

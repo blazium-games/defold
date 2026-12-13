@@ -423,7 +423,7 @@
 (def screenshot-setting
   (make-check-box-setting
     (coll/into-> [(exclude-libs-toggles desktop ["screenshot" "screenshot_script" "screenshot_service"])
-                  (generic-contains-toggles desktop :excludeSymbols ["ScreenshotCapture" "ScriptScreenshot" "EngineScreenshot"])]
+                  (generic-contains-toggles desktop :excludeSymbols ["Screenshot" "ScriptScreenshot" "ScreenshotService"])]
       []
       cat)))
 

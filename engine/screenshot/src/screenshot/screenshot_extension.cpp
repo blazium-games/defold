@@ -74,4 +74,4 @@ static dmExtension::Result RegisterExtension(dmExtension::HExtension extension)
     return dmExtension::RESULT_OK;
 }
 
-DM_DECLARE_EXTENSION(ScreenshotCapture, RegisterExtension, 0)
+DM_DECLARE_EXTENSION(Screenshot, RegisterExtension, 0)

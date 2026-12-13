@@ -12,8 +12,8 @@
 // CONDITIONS OF ANY KIND, either express or implied. See the License for the
 // specific language governing permissions and limitations under the License.
 
-#ifndef DM_SCRIPT_RECORDER_EVENTS_H
-#define DM_SCRIPT_RECORDER_EVENTS_H
+#ifndef DM_RECORDER_EVENTS_H
+#define DM_RECORDER_EVENTS_H
 
 namespace dmRecorder
 {

@@ -19,7 +19,7 @@
 #include <dmsdk/gamesys/script.h>
 #include <graphics/graphics.h>
 #include <dmsdk/script/script.h>
-#include <script/recorder_events.h>
+#include <record/recorder_events.h>
 #include <string.h>
 
 namespace dmScreenshot

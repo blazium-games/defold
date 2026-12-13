@@ -13,7 +13,7 @@
 // specific language governing permissions and limitations under the License.
 
 #include "record_private.h"
-#include <script/recorder_events.h>
+#include "recorder_events.h"
 #include <dmsdk/engine/engine_event.hpp>
 #include "record_window.h"
 #include <dmsdk/extension/extension.hpp>

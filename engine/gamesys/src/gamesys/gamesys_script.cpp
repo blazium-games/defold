@@ -534,7 +534,7 @@ namespace dmGameSystem
 
         bool result = true;
 
-        ScriptBufferRegister(L, context.m_Factory);
+        ScriptBufferRegister(context);
         ScriptLabelRegister(context);
         ScriptPhysicsRegister(context);
         ScriptFactoryRegister(context);
