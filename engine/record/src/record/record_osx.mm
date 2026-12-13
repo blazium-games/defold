@@ -155,7 +155,7 @@
 
 @end
 
-namespace dmRecorder
+namespace dmRecord
 {
     // Only the main thread changes the window. Capture workers never dispatch
     // back to it, so shutdown can join the worker before restoring decorations.
@@ -665,6 +665,6 @@ namespace dmRecorder
             StopNative(&status);
         }
     }
-} // namespace dmRecorder
+} // namespace dmRecord
 
 #endif

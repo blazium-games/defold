@@ -21,7 +21,7 @@
 #include <dmsdk/graphics/graphics.h>
 #endif
 
-namespace dmRecorder
+namespace dmRecord
 {
     static inline void* GetRecordingWindow()
     {

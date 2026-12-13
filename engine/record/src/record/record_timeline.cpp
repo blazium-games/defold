@@ -14,7 +14,7 @@
 
 #include "record_timeline.h"
 
-namespace dmRecorder
+namespace dmRecord
 {
     uint64_t NextVideoFrameTime(uint64_t elapsed, uint32_t fps)
     {
@@ -59,4 +59,4 @@ namespace dmRecorder
         }
         return range;
     }
-} // namespace dmRecorder
+} // namespace dmRecord

@@ -32,7 +32,7 @@ static NSError* g_StopError;
     (void)output;
     (void)error;
     ++g_RemoveCount;
-    [dmRecorder::g_Delegate recordingOutputDidFinishRecording:output];
+    [dmRecord::g_Delegate recordingOutputDidFinishRecording:output];
     return YES;
 }
 
@@ -60,20 +60,20 @@ protected:
         ASSERT_GE(file, 0);
         ASSERT_EQ(3, write(file, "mp4", 3));
         ASSERT_EQ(0, close(file));
-        dmRecorder::RecordingLock();
-        memset(&dmRecorder::g_Status, 0, sizeof(dmRecorder::g_Status));
-        dmRecorder::g_Status.m_Active = true;
-        snprintf(dmRecorder::g_Status.m_Path, sizeof(dmRecorder::g_Status.m_Path), "%s", m_Path);
-        dmRecorder::g_Stream = (SCStream*)[[RecordTestStream alloc] init];
-        dmRecorder::g_Output = (SCRecordingOutput*)[[NSObject alloc] init];
-        dmRecorder::g_Delegate = [[DefoldRecordingDelegate alloc] init];
+        dmRecord::RecordingLock();
+        memset(&dmRecord::g_Status, 0, sizeof(dmRecord::g_Status));
+        dmRecord::g_Status.m_Active = true;
+        snprintf(dmRecord::g_Status.m_Path, sizeof(dmRecord::g_Status.m_Path), "%s", m_Path);
+        dmRecord::g_Stream = (SCStream*)[[RecordTestStream alloc] init];
+        dmRecord::g_Output = (SCRecordingOutput*)[[NSObject alloc] init];
+        dmRecord::g_Delegate = [[DefoldRecordingDelegate alloc] init];
         g_RemoveCount = g_StopCount = 0;
         g_StopError = nil;
     }
 
     void TearDown()
     {
-        dmRecorder::ReleaseRecorderObjects();
+        dmRecord::ReleaseRecorderObjects();
         ASSERT_EQ(0, unlink(m_Path));
     }
 };
@@ -81,42 +81,42 @@ protected:
 // A native output completion must request worker cleanup and preserve the finished file.
 TEST_F(RecordNativeTest, ExternalOutputCompletion)
 {
-    if (!dmRecorder::IsSupported())
+    if (!dmRecord::IsSupported())
     {
         SKIP();
     }
-    [dmRecorder::g_Delegate recordingOutputDidFinishRecording:dmRecorder::g_Output];
-    dmRecorder::Status status;
-    dmRecorder::GetNativeStatus(&status);
+    [dmRecord::g_Delegate recordingOutputDidFinishRecording:dmRecord::g_Output];
+    dmRecord::Status status;
+    dmRecord::GetNativeStatus(&status);
     ASSERT_TRUE(status.m_Active);
     ASSERT_TRUE(status.m_Stopping);
     ASSERT_EQ(0, status.m_Failure[0]);
-    ASSERT_TRUE(dmRecorder::StopNative(&status));
+    ASSERT_TRUE(dmRecord::StopNative(&status));
     ASSERT_FALSE(status.m_Active);
     ASSERT_TRUE(status.m_Finalized);
     ASSERT_EQ(0U, g_RemoveCount);
     ASSERT_EQ(1U, g_StopCount);
-    ASSERT_TRUE(dmRecorder::g_Stream == nil);
-    ASSERT_TRUE(dmRecorder::g_Output == nil);
-    ASSERT_TRUE(dmRecorder::g_Delegate == nil);
+    ASSERT_TRUE(dmRecord::g_Stream == nil);
+    ASSERT_TRUE(dmRecord::g_Output == nil);
+    ASSERT_TRUE(dmRecord::g_Delegate == nil);
 }
 
 // System UI cancellation is successful only after the output reports that the MP4 is ready.
 TEST_F(RecordNativeTest, UserStoppedStream)
 {
-    if (!dmRecorder::IsSupported())
+    if (!dmRecord::IsSupported())
     {
         SKIP();
     }
     NSError* error = [NSError errorWithDomain:SCStreamErrorDomain code:SCStreamErrorUserStopped userInfo:nil];
-    [dmRecorder::g_Delegate stream:dmRecorder::g_Stream didStopWithError:error];
-    dmRecorder::Status status;
-    dmRecorder::GetNativeStatus(&status);
+    [dmRecord::g_Delegate stream:dmRecord::g_Stream didStopWithError:error];
+    dmRecord::Status status;
+    dmRecord::GetNativeStatus(&status);
     ASSERT_TRUE(status.m_Stopping);
     ASSERT_FALSE(status.m_Finalized);
     ASSERT_EQ(0, status.m_Failure[0]);
-    [dmRecorder::g_Delegate recordingOutputDidFinishRecording:dmRecorder::g_Output];
-    ASSERT_TRUE(dmRecorder::StopNative(&status));
+    [dmRecord::g_Delegate recordingOutputDidFinishRecording:dmRecord::g_Output];
+    ASSERT_TRUE(dmRecord::StopNative(&status));
     ASSERT_TRUE(status.m_Finalized);
     ASSERT_EQ(0, status.m_Failure[0]);
     ASSERT_EQ(0U, g_RemoveCount);
@@ -126,14 +126,14 @@ TEST_F(RecordNativeTest, UserStoppedStream)
 // An already stopped stream must not turn a successfully finalized MP4 into an error.
 TEST_F(RecordNativeTest, OutputFinishesBeforeStreamStopNotification)
 {
-    if (!dmRecorder::IsSupported())
+    if (!dmRecord::IsSupported())
     {
         SKIP();
     }
-    [dmRecorder::g_Delegate recordingOutputDidFinishRecording:dmRecorder::g_Output];
+    [dmRecord::g_Delegate recordingOutputDidFinishRecording:dmRecord::g_Output];
     g_StopError = [NSError errorWithDomain:SCStreamErrorDomain code:SCStreamErrorAttemptToStopStreamState userInfo:nil];
-    dmRecorder::Status status;
-    ASSERT_TRUE(dmRecorder::StopNative(&status));
+    dmRecord::Status status;
+    ASSERT_TRUE(dmRecord::StopNative(&status));
     ASSERT_TRUE(status.m_Finalized);
     ASSERT_EQ(0, status.m_Failure[0]);
     ASSERT_EQ(0U, g_RemoveCount);
@@ -143,20 +143,20 @@ TEST_F(RecordNativeTest, OutputFinishesBeforeStreamStopNotification)
 // Unexpected stream termination must retain its failure even if the output finishes writing.
 TEST_F(RecordNativeTest, StreamFailure)
 {
-    if (!dmRecorder::IsSupported())
+    if (!dmRecord::IsSupported())
     {
         SKIP();
     }
     NSError* error = [NSError errorWithDomain:SCStreamErrorDomain
                                          code:SCStreamErrorInternalError
                                      userInfo:@ { NSLocalizedDescriptionKey : @"capture failed" }];
-    [dmRecorder::g_Delegate stream:dmRecorder::g_Stream didStopWithError:error];
-    [dmRecorder::g_Delegate recordingOutputDidFinishRecording:dmRecorder::g_Output];
-    dmRecorder::Status status;
-    dmRecorder::GetNativeStatus(&status);
+    [dmRecord::g_Delegate stream:dmRecord::g_Stream didStopWithError:error];
+    [dmRecord::g_Delegate recordingOutputDidFinishRecording:dmRecord::g_Output];
+    dmRecord::Status status;
+    dmRecord::GetNativeStatus(&status);
     ASSERT_TRUE(status.m_Stopping);
     ASSERT_STREQ("capture failed", status.m_Failure);
-    ASSERT_FALSE(dmRecorder::StopNative(&status));
+    ASSERT_FALSE(dmRecord::StopNative(&status));
     ASSERT_FALSE(status.m_Active);
     ASSERT_FALSE(status.m_Finalized);
     ASSERT_STREQ("capture failed", status.m_Failure);
@@ -165,12 +165,12 @@ TEST_F(RecordNativeTest, StreamFailure)
 // An explicit stop must still detach the output, finalize the file and stop capture.
 TEST_F(RecordNativeTest, ExplicitStop)
 {
-    if (!dmRecorder::IsSupported())
+    if (!dmRecord::IsSupported())
     {
         SKIP();
     }
-    dmRecorder::Status status;
-    ASSERT_TRUE(dmRecorder::StopNative(&status));
+    dmRecord::Status status;
+    ASSERT_TRUE(dmRecord::StopNative(&status));
     ASSERT_FALSE(status.m_Active);
     ASSERT_TRUE(status.m_Finalized);
     ASSERT_EQ(1U, g_RemoveCount);
@@ -192,8 +192,8 @@ TEST(RecordOwnership, DelegateSemaphores)
     dispatch_set_context(delegate->m_Finished, released);
     dispatch_set_finalizer_f(delegate->m_Finished, SemaphoreReleased);
     [delegate release];
-    ASSERT_TRUE(dmRecorder::Wait(released, 5));
-    ASSERT_TRUE(dmRecorder::Wait(released, 5));
+    ASSERT_TRUE(dmRecord::Wait(released, 5));
+    ASSERT_TRUE(dmRecord::Wait(released, 5));
     dispatch_release(released);
 }
 
@@ -207,12 +207,12 @@ TEST(RecordOwnership, CompletionAfterTimeout)
     void (^callback)(NSError*) = [^(NSError* error) {
       [completion completeWithResult:nil error:error];
     } copy];
-    ASSERT_FALSE(dmRecorder::Wait(completion->m_Completed, 0));
+    ASSERT_FALSE(dmRecord::Wait(completion->m_Completed, 0));
     [completion release];
-    ASSERT_FALSE(dmRecorder::Wait(released, 0));
+    ASSERT_FALSE(dmRecord::Wait(released, 0));
     callback(nil);
     [callback release];
-    ASSERT_TRUE(dmRecorder::Wait(released, 5));
+    ASSERT_TRUE(dmRecord::Wait(released, 5));
     dispatch_release(released);
 }
 

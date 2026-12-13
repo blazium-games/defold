@@ -19,7 +19,7 @@
 #include <dmsdk/dlib/condition_variable.h>
 #include <dmsdk/dlib/thread.h>
 
-namespace dmRecorder
+namespace dmRecord
 {
     enum RecordingRequest
     {
@@ -303,4 +303,4 @@ namespace dmRecorder
         }
         memset(&g_Recording, 0, sizeof(g_Recording));
     }
-} // namespace dmRecorder
+} // namespace dmRecord

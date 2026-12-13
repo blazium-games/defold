@@ -16,7 +16,7 @@
 #include <jc_test/jc_test.h>
 #include <record/record_timeline.h>
 
-using namespace dmRecorder;
+using namespace dmRecord;
 
 // Timestamp rounding must not accumulate audio drift over long recordings.
 TEST(RecordTimeline, ContiguousPackets)

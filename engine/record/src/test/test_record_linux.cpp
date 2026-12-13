@@ -87,34 +87,34 @@ protected:
 
     void TearDown()
     {
-        dmRecorder::Finalize();
+        dmRecord::Finalize();
         unlink(m_Path);
     }
 
-    dmRecorder::StartParams Params()
+    dmRecord::StartParams Params()
     {
-        dmRecorder::StartParams params;
+        dmRecord::StartParams params;
         params.m_Window = (void*)1;
         params.m_Path = m_Path;
         params.m_Fps = 60;
         return params;
     }
 
-    static dmRecorder::Status Complete()
+    static dmRecord::Status Complete()
     {
-        dmRecorder::Status status;
+        dmRecord::Status status;
         uint64_t deadline = dmTime::GetMonotonicTime() + 10000000;
         do
         {
-            dmRecorder::GetStatus(&status);
+            dmRecord::GetStatus(&status);
             if (!status.m_Pending)
             {
                 bool was_active = status.m_Active;
-                dmRecorder::Update();
-                dmRecorder::GetStatus(&status);
+                dmRecord::Update();
+                dmRecord::GetStatus(&status);
                 if (was_active && !status.m_Pending && !status.m_Active)
                 {
-                    dmRecorder::Update();
+                    dmRecord::Update();
                 }
             }
         } while (status.m_Pending && dmTime::GetMonotonicTime() < deadline);
@@ -124,9 +124,9 @@ protected:
 
     void Start()
     {
-        dmRecorder::StartParams params = Params();
-        dmRecorder::Status status;
-        ASSERT_TRUE(dmRecorder::Start(&params, &status));
+        dmRecord::StartParams params = Params();
+        dmRecord::Status status;
+        ASSERT_TRUE(dmRecord::Start(&params, &status));
         status = Complete();
         ASSERT_TRUE(status.m_Active);
         ASSERT_FALSE(status.m_Audio);
@@ -140,7 +140,7 @@ protected:
         // Wait for an accepted frame, not an assumed encoder or scheduler delay.
         while (g_Reads == reads && dmTime::GetMonotonicTime() < deadline)
         {
-            dmRecorder::CaptureFrame();
+            dmRecord::CaptureFrame();
         }
         ASSERT_EQ(reads + 1, g_Reads);
     }
@@ -163,7 +163,7 @@ protected:
         free(nal);
     }
 
-    void Verify(uint32_t frames, uint32_t width, uint32_t height, const dmRecorder::Status* status)
+    void Verify(uint32_t frames, uint32_t width, uint32_t height, const dmRecord::Status* status)
     {
         FILE* file = fopen(m_Path, "rb");
         ASSERT_NE((FILE*)0, file);
@@ -247,8 +247,8 @@ TEST_F(LinuxRecordingTest, VideoOnly)
     Capture();
     Capture();
     Capture();
-    dmRecorder::Status status;
-    ASSERT_TRUE(dmRecorder::Stop(&status));
+    dmRecord::Status status;
+    ASSERT_TRUE(dmRecord::Stop(&status));
     status = Complete();
     ASSERT_TRUE(status.m_Finalized);
     ASSERT_EQ(0, status.m_Failure[0]);
@@ -285,13 +285,13 @@ TEST_F(LinuxRecordingTest, ResizeFinalizesAndRestarts)
         uint32_t reads = g_Reads;
         g_Width = widths[i];
         g_Height = heights[i];
-        dmRecorder::Status status;
+        dmRecord::Status status;
         uint64_t deadline = dmTime::GetMonotonicTime() + 10000000;
         do
         {
-            dmRecorder::CaptureFrame();
-            dmRecorder::Update();
-            dmRecorder::GetStatus(&status);
+            dmRecord::CaptureFrame();
+            dmRecord::Update();
+            dmRecord::GetStatus(&status);
         } while ((status.m_Active || status.m_Pending) && dmTime::GetMonotonicTime() < deadline);
         ASSERT_FALSE(status.m_Active);
         ASSERT_FALSE(status.m_Pending);
@@ -309,7 +309,7 @@ TEST_F(LinuxRecordingTest, FinalizeAndRestart)
     {
         Start();
         Capture();
-        dmRecorder::Finalize();
+        dmRecord::Finalize();
         Verify(1, 160, 120, 0);
     }
 }
@@ -317,40 +317,40 @@ TEST_F(LinuxRecordingTest, FinalizeAndRestart)
 // Reject unsupported audio and headless graphics before launching the encoder.
 TEST_F(LinuxRecordingTest, CapabilitiesAndAudio)
 {
-    ASSERT_TRUE(dmRecorder::IsSupported());
-    ASSERT_FALSE(dmRecorder::IsAudioSupported());
-    ASSERT_STREQ("openh264", dmRecorder::GetBackendName());
+    ASSERT_TRUE(dmRecord::IsSupported());
+    ASSERT_FALSE(dmRecord::IsAudioSupported());
+    ASSERT_STREQ("openh264", dmRecord::GetBackendName());
     g_Adapter = dmGraphics::ADAPTER_FAMILY_OPENGLES;
-    ASSERT_TRUE(dmRecorder::IsSupported());
+    ASSERT_TRUE(dmRecord::IsSupported());
     g_Adapter = dmGraphics::ADAPTER_FAMILY_VULKAN;
-    ASSERT_TRUE(dmRecorder::IsSupported());
-    dmRecorder::StartParams params = Params();
+    ASSERT_TRUE(dmRecord::IsSupported());
+    dmRecord::StartParams params = Params();
     params.m_Audio = true;
-    dmRecorder::Status status;
-    ASSERT_FALSE(dmRecorder::Start(&params, &status));
+    dmRecord::Status status;
+    ASSERT_FALSE(dmRecord::Start(&params, &status));
     g_Adapter = dmGraphics::ADAPTER_FAMILY_NULL;
-    ASSERT_FALSE(dmRecorder::IsSupported());
+    ASSERT_FALSE(dmRecord::IsSupported());
     params.m_Audio = false;
-    ASSERT_FALSE(dmRecorder::Start(&params, &status));
+    ASSERT_FALSE(dmRecord::Start(&params, &status));
     g_Adapter = dmGraphics::ADAPTER_FAMILY_WEBGPU;
-    ASSERT_FALSE(dmRecorder::IsSupported());
+    ASSERT_FALSE(dmRecord::IsSupported());
 }
 
 // An invalid path fails asynchronously and does not prevent a subsequent successful recording.
 TEST_F(LinuxRecordingTest, FailedStartCanRetry)
 {
-    dmRecorder::StartParams params = Params();
+    dmRecord::StartParams params = Params();
     char invalid_path[512];
     snprintf(invalid_path, sizeof(invalid_path), "%s/missing.mp4", m_Path);
     params.m_Path = invalid_path;
-    dmRecorder::Status status;
-    ASSERT_TRUE(dmRecorder::Start(&params, &status));
+    dmRecord::Status status;
+    ASSERT_TRUE(dmRecord::Start(&params, &status));
     status = Complete();
     ASSERT_FALSE(status.m_Active);
     ASSERT_NE(0, status.m_Failure[0]);
     Start();
     Capture();
-    ASSERT_TRUE(dmRecorder::Stop(&status));
+    ASSERT_TRUE(dmRecord::Stop(&status));
     status = Complete();
     ASSERT_TRUE(status.m_Finalized);
     Verify(1, 160, 120, &status);
@@ -360,8 +360,8 @@ TEST_F(LinuxRecordingTest, FailedStartCanRetry)
 TEST_F(LinuxRecordingTest, EmptyRecordingFails)
 {
     Start();
-    dmRecorder::Status status;
-    ASSERT_TRUE(dmRecorder::Stop(&status));
+    dmRecord::Status status;
+    ASSERT_TRUE(dmRecord::Stop(&status));
     status = Complete();
     ASSERT_FALSE(status.m_Active);
     ASSERT_FALSE(status.m_Finalized);
@@ -373,15 +373,15 @@ TEST_F(LinuxRecordingTest, OddNativeDimensions)
 {
     g_Width = 319;
     g_Height = 239;
-    dmRecorder::StartParams params = Params();
-    dmRecorder::Status status;
-    ASSERT_TRUE(dmRecorder::Start(&params, &status));
+    dmRecord::StartParams params = Params();
+    dmRecord::Status status;
+    ASSERT_TRUE(dmRecord::Start(&params, &status));
     status = Complete();
     ASSERT_TRUE(status.m_Active);
     ASSERT_EQ(318U, status.m_Width);
     ASSERT_EQ(238U, status.m_Height);
     Capture();
-    ASSERT_TRUE(dmRecorder::Stop(&status));
+    ASSERT_TRUE(dmRecord::Stop(&status));
     status = Complete();
     ASSERT_TRUE(status.m_Finalized);
     Verify(1, 318, 238, &status);
@@ -391,9 +391,9 @@ TEST_F(LinuxRecordingTest, OddNativeDimensions)
 TEST_F(LinuxRecordingTest, OversizedFramebufferCanRetry)
 {
     g_Width = g_Height = 8192;
-    dmRecorder::StartParams params = Params();
-    dmRecorder::Status status;
-    ASSERT_TRUE(dmRecorder::Start(&params, &status));
+    dmRecord::StartParams params = Params();
+    dmRecord::Status status;
+    ASSERT_TRUE(dmRecord::Start(&params, &status));
     status = Complete();
     ASSERT_FALSE(status.m_Active);
     ASSERT_FALSE(status.m_Finalized);
@@ -403,7 +403,7 @@ TEST_F(LinuxRecordingTest, OversizedFramebufferCanRetry)
     g_Height = 120;
     Start();
     Capture();
-    ASSERT_TRUE(dmRecorder::Stop(&status));
+    ASSERT_TRUE(dmRecord::Stop(&status));
     status = Complete();
     ASSERT_TRUE(status.m_Finalized);
     Verify(1, 160, 120, &status);
@@ -414,9 +414,9 @@ TEST_F(LinuxRecordingTest, OversizedOutputFails)
 {
     g_Width = 4096;
     g_Height = 2306;
-    dmRecorder::StartParams params = Params();
-    dmRecorder::Status status;
-    ASSERT_TRUE(dmRecorder::Start(&params, &status));
+    dmRecord::StartParams params = Params();
+    dmRecord::Status status;
+    ASSERT_TRUE(dmRecord::Start(&params, &status));
     status = Complete();
     ASSERT_FALSE(status.m_Active);
     ASSERT_NE(0, status.m_Failure[0]);
@@ -426,9 +426,9 @@ TEST_F(LinuxRecordingTest, OversizedOutputFails)
 TEST_F(LinuxRecordingTest, SmallFramebufferFails)
 {
     g_Width = 15;
-    dmRecorder::StartParams params = Params();
-    dmRecorder::Status status;
-    ASSERT_TRUE(dmRecorder::Start(&params, &status));
+    dmRecord::StartParams params = Params();
+    dmRecord::Status status;
+    ASSERT_TRUE(dmRecord::Start(&params, &status));
     status = Complete();
     ASSERT_FALSE(status.m_Active);
     ASSERT_NE(0, status.m_Failure[0]);

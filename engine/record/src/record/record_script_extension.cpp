@@ -40,7 +40,7 @@
  * @language Lua
  */
 
-namespace dmRecorder
+namespace dmRecord
 {
     /*# recording events
      * @enum
@@ -447,12 +447,12 @@ namespace dmRecorder
 
 static dmExtension::Result RegisterExtension(dmExtension::HExtension extension)
 {
-    dmExtension::SetAppInitializeFn(extension, dmRecorder::AppInitialize);
-    dmExtension::SetAppFinalizeFn(extension, dmRecorder::AppFinalize);
-    dmExtension::SetInitializeFn(extension, dmRecorder::Initialize);
-    dmExtension::SetFinalizeFn(extension, dmRecorder::FinalizeExtension);
-    dmExtension::SetUpdateFn(extension, dmRecorder::UpdateExtension);
-    dmExtension::SetEventFn(extension, dmRecorder::OnEvent);
+    dmExtension::SetAppInitializeFn(extension, dmRecord::AppInitialize);
+    dmExtension::SetAppFinalizeFn(extension, dmRecord::AppFinalize);
+    dmExtension::SetInitializeFn(extension, dmRecord::Initialize);
+    dmExtension::SetFinalizeFn(extension, dmRecord::FinalizeExtension);
+    dmExtension::SetUpdateFn(extension, dmRecord::UpdateExtension);
+    dmExtension::SetEventFn(extension, dmRecord::OnEvent);
     return dmExtension::RESULT_OK;
 }
 

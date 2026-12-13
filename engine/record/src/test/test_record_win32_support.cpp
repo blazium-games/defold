@@ -110,9 +110,9 @@ class RecordingSupportTest : public jc_test_base_class
 protected:
     void SetUp()
     {
-        dmRecorder::pWindowsCreateString = TestCreateString;
-        dmRecorder::pWindowsDeleteString = TestDeleteString;
-        dmRecorder::pRoGetActivationFactory = TestActivationFactory;
+        dmRecord::pWindowsCreateString = TestCreateString;
+        dmRecord::pWindowsDeleteString = TestDeleteString;
+        dmRecord::pRoGetActivationFactory = TestActivationFactory;
         g_ActivationQueries = g_Initializations = g_Uninitializations = 0;
         g_HasWindowCapture = g_HasFreeThreadedPool = true;
     }
@@ -122,36 +122,36 @@ protected:
 TEST_F(RecordingSupportTest, MissingWindowCapture)
 {
     g_HasWindowCapture = false;
-    ASSERT_FALSE(dmRecorder::CaptureFactoriesAvailable());
-    ASSERT_FALSE(dmRecorder::GraphicsCaptureSupported());
+    ASSERT_FALSE(dmRecord::CaptureFactoriesAvailable());
+    ASSERT_FALSE(dmRecord::GraphicsCaptureSupported());
 }
 
 // The recorder cannot run on the dispatcher-bound pool when CreateFreeThreaded is absent.
 TEST_F(RecordingSupportTest, MissingFreeThreadedPool)
 {
     g_HasFreeThreadedPool = false;
-    ASSERT_FALSE(dmRecorder::CaptureFactoriesAvailable());
-    ASSERT_FALSE(dmRecorder::GraphicsCaptureSupported());
+    ASSERT_FALSE(dmRecord::CaptureFactoriesAvailable());
+    ASSERT_FALSE(dmRecord::GraphicsCaptureSupported());
 }
 
 // Both required interfaces must pass the capability gate without creating a capture session.
 TEST_F(RecordingSupportTest, RequiredFactoriesAvailable)
 {
-    ASSERT_TRUE(dmRecorder::CaptureFactoriesAvailable());
+    ASSERT_TRUE(dmRecord::CaptureFactoriesAvailable());
 }
 
 // Repeated idle status queries must reuse the capability result and balance WinRT initialization.
 TEST_F(RecordingSupportTest, StatusReusesCapabilities)
 {
-    dmRecorder::pRoInitialize = TestInitialize;
-    dmRecorder::pRoUninitialize = TestUninitialize;
-    dmRecorder::g_RecorderApisAvailable = true;
-    InitOnceExecuteOnce(&dmRecorder::g_RecorderApisOnce, RecordingApisLoaded, 0, 0);
+    dmRecord::pRoInitialize = TestInitialize;
+    dmRecord::pRoUninitialize = TestUninitialize;
+    dmRecord::g_RecorderApisAvailable = true;
+    InitOnceExecuteOnce(&dmRecord::g_RecorderApisOnce, RecordingApisLoaded, 0, 0);
     g_HasWindowCapture = false;
     for (unsigned i = 0; i < 10; ++i)
     {
-        dmRecorder::Status status;
-        dmRecorder::GetStatus(&status);
+        dmRecord::Status status;
+        dmRecord::GetStatus(&status);
         ASSERT_FALSE(status.m_Supported);
     }
     ASSERT_EQ(1U, g_ActivationQueries);

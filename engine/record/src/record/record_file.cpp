@@ -18,7 +18,7 @@
 #include <windows.h>
 #endif
 
-namespace dmRecorder
+namespace dmRecord
 {
     FILE* FileOpen(const char* path, const char* mode)
     {
