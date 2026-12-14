@@ -2221,6 +2221,25 @@ static void LogFrameBufferError(GLenum status)
         return context->m_PipelineStateDirty;
     }
 
+    // Both draws and clears obey the native color mask and scissor. Query them
+    // only while waiting for the first write to a discarded attachment.
+    static bool OpenGLCanWriteColor(HContext, bool)
+    {
+        if (glIsEnabled(GL_SCISSOR_TEST))
+        {
+            GLint box[4];
+            glGetIntegerv(GL_SCISSOR_BOX, box);
+            if (box[2] == 0 || box[3] == 0)
+            {
+                return false;
+            }
+        }
+
+        GLboolean mask[4];
+        glGetBooleanv(GL_COLOR_WRITEMASK, mask);
+        return mask[0] || mask[1] || mask[2] || mask[3];
+    }
+
     static uint32_t OpenGLGetDisplayDpi(HContext _context)
     {
         OpenGLContext* context = (OpenGLContext*) _context;
@@ -5261,8 +5280,8 @@ static void LogFrameBufferError(GLenum status)
             return;
         }
 
-        // Blits obey the applied scissor test, but the resolve must cover the entire attachment.
-        const bool scissor_enabled = context->m_PipelineState.m_ScissorTestEnabled;
+        // Blits obey the native scissor test, which extensions can change outside the pipeline cache.
+        const bool scissor_enabled = glIsEnabled(GL_SCISSOR_TEST);
         if (scissor_enabled)
         {
             glDisable(GL_SCISSOR_TEST);
@@ -6165,6 +6184,51 @@ static void LogFrameBufferError(GLenum status)
         binding.m_TextureIdIndex = 0;
     }
 
+    static GLenum ReadPackedPixels(const OpenGLContext* context, const ReadbackParams& params, void* buffer)
+    {
+        // GLES 2 only supports alignment. Every RGBA8 row is a multiple of four bytes.
+        const GLenum names[] = { GL_PACK_ALIGNMENT, GL_PACK_ROW_LENGTH, GL_PACK_SKIP_ROWS, GL_PACK_SKIP_PIXELS };
+        const GLint packed[] = { 4, 0, 0, 0 };
+        const uint32_t count = context->m_IsGles3Version ? DM_ARRAY_SIZE(names) : 1;
+        GLint previous[DM_ARRAY_SIZE(names)] = {};
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            glGetIntegerv(names[i], &previous[i]);
+            if (previous[i] != packed[i])
+            {
+                glPixelStorei(names[i], packed[i]);
+            }
+        }
+
+        // A bound pixel pack buffer makes GL interpret the destination pointer as a byte offset.
+        GLint pack_buffer = 0;
+        if (context->m_IsGles3Version)
+        {
+            glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack_buffer);
+            if (pack_buffer)
+            {
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+            }
+        }
+
+        glReadPixels(params.m_X, params.m_Y, params.m_Width, params.m_Height, GL_RGBA, GL_UNSIGNED_BYTE, buffer);
+        const GLenum error = glGetError();
+        if (pack_buffer)
+        {
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, pack_buffer);
+        }
+
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            if (previous[i] != packed[i])
+            {
+                glPixelStorei(names[i], previous[i]);
+            }
+        }
+
+        return error;
+    }
+
     static ReadbackResult OpenGLGetRenderTargetPixels(HContext _context, HRenderTarget source_target, const ReadbackParams& params, void* buffer, uint32_t buffer_size)
     {
         OpenGLContext* context = (OpenGLContext*) _context;
@@ -6186,10 +6250,13 @@ static void LogFrameBufferError(GLenum status)
         const GLenum read_target = separate ? GL_READ_FRAMEBUFFER : GL_FRAMEBUFFER;
         const bool multisampled = rt && rt->m_Base.m_SampleCount > 1;
         const bool bind_source = source_target != CURRENT_RENDER_TARGET_HANDLE || multisampled;
-        GLint previous_read = 0;
+        const bool select_read_buffer = separate && (rt || source_target == 0);
+        GLenum read_buffer = GL_COLOR_ATTACHMENT0;
+        GLint previous_read_framebuffer = 0;
+        GLint previous_draw_framebuffer = 0;
         if (bind_source)
         {
-            glGetIntegerv(separate ? GL_READ_FRAMEBUFFER_BINDING : GL_FRAMEBUFFER_BINDING, &previous_read);
+            glGetIntegerv(separate ? GL_READ_FRAMEBUFFER_BINDING : GL_FRAMEBUFFER_BINDING, &previous_read_framebuffer);
             if (multisampled && target == context->m_CurrentRenderTarget)
             {
                 GLint previous_draw = 0;
@@ -6202,29 +6269,44 @@ static void LogFrameBufferError(GLenum status)
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previous_draw);
             }
 
-            GLuint framebuffer = rt ? GetGLHandle(context, multisampled ? rt->m_ResolveId : rt->m_Id) : dmPlatform::OpenGLGetDefaultFramebufferId();
-            glBindFramebuffer(read_target, framebuffer);
+            const GLuint framebuffer = rt ? GetGLHandle(context, multisampled ? rt->m_ResolveId : rt->m_Id) : dmPlatform::OpenGLGetDefaultFramebufferId();
+            // Only framebuffer zero uses GL_BACK. On iOS the window has its own FBO.
+            if (separate && framebuffer == 0)
+            {
+                // NVIDIA on Windows can return black if an offscreen draw framebuffer stays bound.
+                glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous_draw_framebuffer);
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
+                read_buffer = GL_BACK;
+            }
+            else
+            {
+                glBindFramebuffer(read_target, framebuffer);
+            }
         }
 
-        GLint previous_attachment = 0;
-        if (separate && rt)
+        GLint previous_read_buffer = 0;
+        if (select_read_buffer)
         {
-            glGetIntegerv(GL_READ_BUFFER, &previous_attachment);
-            PFN_glReadBuffer(GL_COLOR_ATTACHMENT0);
+            glGetIntegerv(GL_READ_BUFFER, &previous_read_buffer);
+            PFN_glReadBuffer(read_buffer);
         }
 
-        // RGBA/UNSIGNED_BYTE is also supported on OpenGL ES, unlike BGRA.
-        glReadPixels(params.m_X, params.m_Y, params.m_Width, params.m_Height, GL_RGBA, GL_UNSIGNED_BYTE, buffer);
-        const GLenum error = glGetError();
-        if (separate && rt)
+        const GLenum error = ReadPackedPixels(context, params, buffer);
+        if (select_read_buffer)
         {
-            PFN_glReadBuffer(previous_attachment);
+            PFN_glReadBuffer(previous_read_buffer);
         }
 
         if (bind_source)
         {
-            glBindFramebuffer(read_target, previous_read);
+            glBindFramebuffer(read_target, previous_read_framebuffer);
         }
+
+        if (previous_draw_framebuffer)
+        {
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previous_draw_framebuffer);
+        }
+
         if (error != GL_NO_ERROR)
         {
             LogGLError(error, __FUNCTION__, __LINE__);
@@ -6484,6 +6566,7 @@ static void LogFrameBufferError(GLenum status)
     {
         GraphicsAdapterFunctionTable fn_table = {};
         DM_REGISTER_GRAPHICS_FUNCTION_TABLE(fn_table, OpenGL);
+        DM_REGISTER_GRAPHICS_FUNCTION(fn_table, OpenGL, CanWriteColor);
         return fn_table;
     }
 }

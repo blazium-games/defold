@@ -20,6 +20,7 @@
 #include <dlib/log.h>
 #include "../graphics.h"
 #if defined(DM_TEST_APP_GRAPHICS_HAS_OPENGL)
+#include <platform/window.hpp>
 #include "../opengl/graphics_opengl_defines.h"
 #endif
 
@@ -63,6 +64,133 @@ static bool CheckReadPixelsRegions(dmGraphics::HContext context, uint32_t width,
 }
 
 #if defined(DM_TEST_APP_GRAPHICS_HAS_OPENGL)
+#if defined(GL_DOUBLEBUFFER)
+// Window reads must use the back buffer and preserve the caller's read buffer
+// even when the read and draw framebuffers differ.
+static bool CheckWindowReadBuffer(dmGraphics::HContext context, dmGraphics::HRenderTarget target)
+{
+    using namespace dmGraphics;
+    PFNGLBINDFRAMEBUFFERPROC bind_framebuffer = (PFNGLBINDFRAMEBUFFERPROC) dmPlatform::GetProcAddress(GetWindow(context), "glBindFramebuffer");
+    if (!bind_framebuffer)
+    {
+        dmLogError("Cannot test window readback because glBindFramebuffer is unavailable.");
+        return false;
+    }
+
+    SetRenderTarget(context, 0, RenderTargetBindingParams());
+    GLint previous = 0;
+    glGetIntegerv(GL_READ_BUFFER, &previous);
+    Clear(context, BUFFER_TYPE_COLOR0_BIT, 113, 45, 217, 255, 1.0f, 0);
+
+    const GLenum buffers[] = { GL_FRONT, GL_NONE };
+    const uint8_t expected[] = { 217, 45, 113, 255 };
+    ReadbackParams sample = { 0, 0, 1, 1 };
+    bool valid = true;
+    for (uint32_t i = 0; i < DM_ARRAY_SIZE(buffers); ++i)
+    {
+        glReadBuffer(buffers[i]);
+        SetRenderTarget(context, target, RenderTargetBindingParams());
+
+        // An extension can read the window while the engine draws offscreen.
+        bind_framebuffer(GL_READ_FRAMEBUFFER, 0);
+        GLint draw_framebuffer = 0;
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &draw_framebuffer);
+
+        uint8_t pixel[4] = {};
+        const ReadbackResult result = GetRenderTargetPixels(context, 0, sample, pixel, sizeof(pixel));
+
+        GLint restored_read = 0;
+        GLint restored_draw = 0;
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &restored_read);
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &restored_draw);
+        if (restored_read != 0 || restored_draw != draw_framebuffer)
+        {
+            dmLogError("Window read restored read and draw framebuffers %d and %d. Expected 0 and %d.",
+                       restored_read, restored_draw, draw_framebuffer);
+            valid = false;
+        }
+
+        SetRenderTarget(context, 0, RenderTargetBindingParams());
+        GLint restored = 0;
+        glGetIntegerv(GL_READ_BUFFER, &restored);
+        if (result != READBACK_RESULT_OK || memcmp(pixel, expected, sizeof(pixel)) || (GLenum)restored != buffers[i])
+        {
+            dmLogError("Window read with GL_READ_BUFFER 0x%x returned %d and BGRA (%u, %u, %u, %u), restored 0x%x",
+                       buffers[i], result, pixel[0], pixel[1], pixel[2], pixel[3], restored);
+            valid = false;
+        }
+    }
+
+    glReadBuffer(previous);
+    SetRenderTarget(context, target, RenderTargetBindingParams());
+    return valid;
+}
+
+#endif
+
+// An odd-width read must produce tightly packed rows and restore the caller's pixel pack state.
+static bool CheckPixelPackState(dmGraphics::HContext context, dmGraphics::HRenderTarget target)
+{
+    using namespace dmGraphics;
+    const GLenum names[] = { GL_PACK_ALIGNMENT, GL_PACK_ROW_LENGTH, GL_PACK_SKIP_ROWS, GL_PACK_SKIP_PIXELS };
+    const GLint values[] = { 8, 3, 1, 1 };
+    GLint previous[DM_ARRAY_SIZE(names)];
+    for (uint32_t i = 0; i < DM_ARRAY_SIZE(names); ++i)
+    {
+        glGetIntegerv(names[i], &previous[i]);
+        glPixelStorei(names[i], values[i]);
+    }
+
+    // Leave room for padding and skips even if the driver applies the caller's layout.
+    uint8_t bytes[64];
+    memset(bytes, 0xa5, sizeof(bytes));
+    ReadbackParams region = { 0, 0, 1, 2 };
+    Clear(context, BUFFER_TYPE_COLOR0_BIT, 29, 61, 89, 255, 1.0f, 0);
+    const uint8_t expected[] = { 89, 61, 29, 255, 89, 61, 29, 255 };
+    bool valid = GetRenderTargetPixels(context, target, region, bytes, sizeof(expected)) == READBACK_RESULT_OK;
+    valid &= memcmp(bytes, expected, sizeof(expected)) == 0;
+    for (uint32_t i = sizeof(expected); i < sizeof(bytes); ++i)
+    {
+        valid &= bytes[i] == 0xa5;
+    }
+
+    for (uint32_t i = 0; i < DM_ARRAY_SIZE(names); ++i)
+    {
+        GLint value = 0;
+        glGetIntegerv(names[i], &value);
+        valid &= value == values[i];
+        glPixelStorei(names[i], previous[i]);
+    }
+
+    return valid;
+}
+
+// Native extensions can change the scissor test in either direction without
+// updating the engine cache. Resolve all samples and preserve the native state.
+static bool CheckNativeScissorResolve(dmGraphics::HContext context, dmGraphics::HRenderTarget target)
+{
+    using namespace dmGraphics;
+    ReadbackParams outside = { 1, 1, 1, 1 };
+    uint8_t pixel[4] = {};
+    DisableState(context, STATE_SCISSOR_TEST);
+    Clear(context, BUFFER_TYPE_COLOR0_BIT, 21, 0, 0, 255, 1.0f, 0);
+    EnableState(context, STATE_SCISSOR_TEST);
+    SetScissor(context, 0, 0, 1, 1);
+    Clear(context, BUFFER_TYPE_COLOR0_BIT, 0, 255, 0, 255, 1.0f, 0);
+
+    glDisable(GL_SCISSOR_TEST);
+    bool valid = GetRenderTargetPixels(context, target, outside, pixel, sizeof(pixel)) == READBACK_RESULT_OK &&
+                 pixel[2] == 21 && !glIsEnabled(GL_SCISSOR_TEST);
+
+    DisableState(context, STATE_SCISSOR_TEST);
+    Clear(context, BUFFER_TYPE_COLOR0_BIT, 91, 0, 0, 255, 1.0f, 0);
+    glEnable(GL_SCISSOR_TEST);
+    valid &= GetRenderTargetPixels(context, target, outside, pixel, sizeof(pixel)) == READBACK_RESULT_OK &&
+             pixel[2] == 91 && glIsEnabled(GL_SCISSOR_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    return valid;
+}
+
 // A scissored draw must not clip the MSAA resolve or lose the scissor state,
 // whether readback or a target switch triggers the resolve.
 static bool CheckScissoredResolve(dmGraphics::HContext context, dmGraphics::HRenderTarget target, bool unbind)
@@ -119,6 +247,24 @@ static bool CheckDiscardedColorReadback(dmGraphics::HContext context, dmGraphics
 
     SetRenderTarget(context, target, RenderTargetBindingParams());
     valid &= GetRenderTargetPixels(context, target, sample, pixel, sizeof(pixel)) == READBACK_RESULT_UNSUPPORTED;
+#if defined(DM_TEST_APP_GRAPHICS_HAS_OPENGL)
+    if (GetInstalledAdapterFamily() == ADAPTER_FAMILY_OPENGL)
+    {
+        // A clear clipped to an empty scissor cannot restore discarded pixels.
+        EnableState(context, STATE_SCISSOR_TEST);
+        SetScissor(context, 0, 0, 0, 1);
+        Clear(context, BUFFER_TYPE_COLOR0_BIT, 96, 0, 0, 255, 1.0f, 0);
+        valid &= GetRenderTargetPixels(context, target, sample, pixel, sizeof(pixel)) == READBACK_RESULT_UNSUPPORTED;
+        DisableState(context, STATE_SCISSOR_TEST);
+
+        // A native extension can mask every channel outside the engine cache.
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        Clear(context, BUFFER_TYPE_COLOR0_BIT, 112, 0, 0, 255, 1.0f, 0);
+        valid &= GetRenderTargetPixels(context, target, sample, pixel, sizeof(pixel)) == READBACK_RESULT_UNSUPPORTED;
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    }
+
+#endif
     Clear(context, BUFFER_TYPE_COLOR0_BIT, 128, 0, 0, 255, 1.0f, 0);
     valid &= GetRenderTargetPixels(context, target, sample, pixel, sizeof(pixel)) == READBACK_RESULT_OK && pixel[2] == 128;
     return valid;
@@ -238,8 +384,16 @@ static bool CheckReadPixelsTargets(dmGraphics::HContext context, dmGraphics::HRe
             ReadPixels(context, 0, 0, 1, 1, pixels, sizeof(pixels));
             valid &= pixels[0] == 91 && pixels[1] == 81 && pixels[2] == 51;
 #if defined(DM_TEST_APP_GRAPHICS_HAS_OPENGL)
+            if (kind == 0 && GetInstalledAdapterFamily() == ADAPTER_FAMILY_OPENGL)
+            {
+                valid &= CheckPixelPackState(context, target);
+#if defined(GL_DOUBLEBUFFER)
+                valid &= CheckWindowReadBuffer(context, target);
+#endif
+            }
             if (kind == 1 && GetInstalledAdapterFamily() == ADAPTER_FAMILY_OPENGL)
             {
+                valid &= CheckNativeScissorResolve(context, target);
                 valid &= CheckScissoredResolve(context, target, false);
                 valid &= CheckScissoredResolve(context, target, true);
             }

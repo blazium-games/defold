@@ -1992,9 +1992,10 @@ namespace dmGraphics
         rpDesc->release();
     }
 
-    static void FlushPendingRenderTargetClear(MetalContext* context, HRenderTarget render_target)
+    static void BeginPendingRenderTargetClear(MetalContext* context)
     {
-        if (render_target == 0x0 || context->m_RenderTargetBound)
+        const HRenderTarget render_target = context->m_CurrentRenderTarget;
+        if (!render_target || context->m_RenderTargetBound)
         {
             return;
         }
@@ -2009,7 +2010,6 @@ namespace dmGraphics
         if (has_pending_clear)
         {
             BeginRenderPass(context, render_target);
-            EndRenderPass(context);
         }
     }
 
@@ -2113,7 +2113,7 @@ namespace dmGraphics
         MetalContext* context = (MetalContext*) _context;
         assert(context->m_FrameBegun);
 
-        FlushPendingRenderTargetClear(context, context->m_CurrentRenderTarget);
+        BeginPendingRenderTargetClear(context);
 
         // End the current render pass
         EndRenderPass(context);
@@ -2963,6 +2963,7 @@ namespace dmGraphics
 
     static bool CreatePipeline(MetalContext* context, MetalRenderTarget* rt, const PipelineState pipeline_state,  MetalProgram* program, VertexDeclaration** vertexDeclaration, uint32_t vertexDeclarationCount, MetalPipeline* pipeline)
     {
+        NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
         MTL::VertexDescriptor* vertex_desc = MTL::VertexDescriptor::alloc()->init();
         uint32_t vx_buffer_start_ix = GetVertexBufferStartIndex(program);
 
@@ -3043,6 +3044,7 @@ namespace dmGraphics
             dmLogError("Failed to create Metal pipeline: %s", error ? error->localizedDescription()->utf8String() : "Unknown error");
             pipeline_desc->release();
             vertex_desc->release();
+            pool->release();
             return false;
         }
 
@@ -3101,6 +3103,7 @@ namespace dmGraphics
 
         pipeline_desc->release();
         vertex_desc->release();
+        pool->release();
 
         return true;
     }
@@ -3108,13 +3111,16 @@ namespace dmGraphics
     static bool CreateComputePipeline(MetalContext* context, MetalProgram* program, MetalPipeline* pipeline)
     {
         NS::Error* error = NULL;
+        NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
+        bool result = true;
         pipeline->m_ComputePipelineState = context->m_Device->newComputePipelineState(program->m_ComputeModule->m_Function, &error);
         if (!pipeline->m_ComputePipelineState)
         {
             dmLogError("Failed to create Metal compute pipeline: %s", error ? error->localizedDescription()->utf8String() : "Unknown error");
-            return false;
+            result = false;
         }
-        return true;
+        pool->release();
+        return result;
     }
 
     static MetalPipeline* GetOrCreateComputePipeline(MetalContext* context, MetalProgram* program)
@@ -3962,6 +3968,8 @@ namespace dmGraphics
             return false;
         }
 
+        NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
+
         CreateShaderMeta(&ddf->m_Reflection, &program->m_BaseProgram);
 
         MetalShaderModule* shaders[] = { 0x0, 0x0 };
@@ -3976,6 +3984,7 @@ namespace dmGraphics
             {
                 DestroyProgram(&program->m_BaseProgram);
                 ReleaseMetalProgramNativeResources(program);
+                pool->release();
                 return false;
             }
 
@@ -3996,6 +4005,7 @@ namespace dmGraphics
             {
                 DestroyProgram(&program->m_BaseProgram);
                 ReleaseMetalProgramNativeResources(program);
+                pool->release();
                 return false;
             }
 
@@ -4004,6 +4014,7 @@ namespace dmGraphics
             {
                 DestroyProgram(&program->m_BaseProgram);
                 ReleaseMetalProgramNativeResources(program);
+                pool->release();
                 return false;
             }
 
@@ -4033,6 +4044,7 @@ namespace dmGraphics
         CreateProgramResourceBindings(program, bindings, shaders, ddf_shaders, num_shaders);
 
         CreateArgumentBuffers(context, program);
+        pool->release();
 
         return true;
     }
@@ -4799,7 +4811,7 @@ namespace dmGraphics
             return;
         }
 
-        FlushPendingRenderTargetClear(context, context->m_CurrentRenderTarget);
+        BeginPendingRenderTargetClear(context);
 
         if (context->m_RenderTargetBound)
         {
@@ -5807,7 +5819,8 @@ namespace dmGraphics
             return READBACK_RESULT_ERROR;
         }
 
-        FlushPendingRenderTargetClear(context, current);
+        // A queued clear is part of the current pass. Suspend it so the next draw loads its pixels.
+        BeginPendingRenderTargetClear(context);
         const bool was_rendering = context->m_RenderTargetBound != 0;
         if (was_rendering)
         {
