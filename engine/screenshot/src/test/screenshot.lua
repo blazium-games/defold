@@ -1,3 +1,5 @@
+-- Exercise capture and scaling without the optional image Lua module.
+assert(image == nil)
 assert(recorder.marker and recorder.screenshot and recorder.start == nil)
 assert(recorder.EVENT_ERROR and recorder.EVENT_SCREENSHOT_SAVED ~= recorder.EVENT_ERROR)
 for _, options in ipairs({{render_target = "scene"}, {render_target = -1}, {render_target = 1.5}, {path = ""}, {path = "nul\0x"}, {path = "x", bad = 1},

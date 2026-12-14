@@ -14,7 +14,6 @@
 
 #include "screenshot.h"
 #include "fpng.h"
-#include "texc_resize.h"
 
 #include <dlib/array.h>
 #include <dlib/atomic.h>
@@ -31,6 +30,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+// Screenshots can be enabled when the app manifest excludes image.
+#define STB_IMAGE_RESIZE_STATIC
+#define STBIRDEF static inline
+#define STB_IMAGE_RESIZE_IMPLEMENTATION
+#include <stb/stb_image_resize.h>
 
 namespace dmScreenshot
 {
@@ -50,8 +55,8 @@ namespace dmScreenshot
         bool             m_FlipRows;
     };
 
-    static CaptureJob*                g_Job;
-    static const dmTexc::ResizeRGBA8Fn g_ResizeRGBA8 = dmTexc::GetResizeRGBA8Fn(SimdGetVersion());
+    static const uint32_t MAX_RESIZE_DIMENSION = 16384;
+    static CaptureJob*    g_Job;
 
     static dmGraphics::HContext GetGraphicsContext()
     {
@@ -191,8 +196,8 @@ namespace dmScreenshot
         if (job->m_ResizeSource)
         {
             // Filter the four channels independently before converting the smaller image to RGBA.
-            bool resized = g_ResizeRGBA8(job->m_ResizeSource, job->m_SourceWidth, job->m_SourceHeight,
-                                         capture.m_Bytes, capture.m_Width, capture.m_Height);
+            int resized = stbir_resize_uint8(job->m_ResizeSource, job->m_SourceWidth, job->m_SourceHeight, 0,
+                                             capture.m_Bytes, capture.m_Width, capture.m_Height, 0, 4);
             free(job->m_ResizeSource);
             job->m_ResizeSource = 0;
             if (!resized)
@@ -283,7 +288,7 @@ namespace dmScreenshot
         capture.m_Width = dmMath::Max(1u, (uint32_t)nearbyint(job->m_SourceWidth * multiplier));
         capture.m_Height = dmMath::Max(1u, (uint32_t)nearbyint(job->m_SourceHeight * multiplier));
         const bool resize = job->m_SourceWidth != capture.m_Width || job->m_SourceHeight != capture.m_Height;
-        if (resize && (job->m_SourceWidth > dmTexc::MAX_RESIZE_DIMENSION || job->m_SourceHeight > dmTexc::MAX_RESIZE_DIMENSION))
+        if (resize && (job->m_SourceWidth > MAX_RESIZE_DIMENSION || job->m_SourceHeight > MAX_RESIZE_DIMENSION))
         {
             return RESULT_RESIZE_LIMIT;
         }

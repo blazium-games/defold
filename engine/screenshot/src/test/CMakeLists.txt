@@ -13,7 +13,7 @@ endif()
 # capture code and PNG encoder still run, including the platform-specific join.
 defold_add_executable(screenshot_test_host screenshot_test_host.cpp screenshot_test_graphics.cpp ../screenshot/screenshot.cpp)
 set_source_files_properties(../screenshot/screenshot.cpp PROPERTIES COMPILE_DEFINITIONS "dmThread=dmScreenshotTestThread;DM_SCREENSHOT_TEST")
-target_include_directories(screenshot_test_host PRIVATE "${DEFOLD_HOME}/engine/gamesys/src" "${FPNG_DIR}" "${TEXC_RESIZE_DIR}")
+target_include_directories(screenshot_test_host PRIVATE "${DEFOLD_HOME}/engine/gamesys/src" "${FPNG_DIR}")
 target_compile_definitions(screenshot_test_host PRIVATE DLIB_LOG_DOMAIN="SCREENSHOT_TEST")
 # The ScriptLibContext constructor pulls in the gamesys script registrations on Windows and Linux.
 defold_target_link_libraries(screenshot_test_host "${TARGET_PLATFORM}"
