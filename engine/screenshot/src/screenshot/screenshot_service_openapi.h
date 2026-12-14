@@ -75,7 +75,7 @@ namespace dmScreenshot
                   "minimum": 0.01,
                   "maximum": 1.0,
                   "default": 1.0,
-                  "description": "Scale both dimensions at capture time. Each rounds to the nearest pixel with a minimum of one. Resizing uses Lanczos4 and requires source dimensions of at most 16384 pixels each."
+                  "description": "Scale both dimensions at capture time. Each rounds to the nearest pixel with a minimum of one. Downscaling uses a Mitchell filter and requires source dimensions of at most 16384 pixels each."
                 },
                 "frame": {
                   "type": "integer",

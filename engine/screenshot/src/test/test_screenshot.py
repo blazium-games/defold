@@ -353,7 +353,7 @@ def test_scaled_capture(executable, fixture, directory):
         assert host.request("GET", done["file"]["url"]) == expected
 
 
-# Verifies Lanczos4 at the size limit and guards against applying that limit to full-size captures.
+# Verifies stb's Mitchell filter at the resize limit and keeps full-size captures exempt.
 def test_resize_limit(executable, fixture, directory):
     with running(executable, fixture, directory) as host:
         target = "/scene.render_targetc"
@@ -364,7 +364,7 @@ def test_resize_limit(executable, fixture, directory):
         assert (done["width"], done["height"]) == (8192, 1)
         pixels = host.request("GET", done["file"]["url"])
         # The red ramp wraps from 255 to 0 at source column 246. Check both sides of the filtered edge.
-        assert pixels[122 * 4:124 * 4] == bytes((241, 20, 91, 183, 14, 20, 91, 183))
+        assert pixels[122 * 4:124 * 4] == bytes((227, 20, 91, 183, 28, 20, 91, 183))
 
         host.request("GET", "/test/above-resize-limit")
         scaled = host.capture(render_target=target, format="rgba8", resolution_multiplier=0.5)
