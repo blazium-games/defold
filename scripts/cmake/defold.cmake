@@ -307,6 +307,7 @@ set(_DEFOLD_ENGINE_LIBS
   gui
   sound
   liveupdate
+  blazium_games
   crash
   gamesys
   tools
