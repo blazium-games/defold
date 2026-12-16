@@ -68,6 +68,8 @@ set(DEFOLD_EXACT_WINDOWS_STATIC_LIBS
   launcherutil
   liveupdate
   liveupdate_null
+  blazium_games
+  blazium_games_null
   lua
   mbedtls
   mbedtls_noasan

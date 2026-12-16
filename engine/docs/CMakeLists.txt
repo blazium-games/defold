@@ -366,3 +366,5 @@ if(DEFOLD_DOCS_RUN_TESTS)
 endif()
 
 add_custom_target(build_docs DEPENDS ${_DOCS_BUILD_DEPS})
+
+docs_add_inputs("engine/blazium_games/src" "")

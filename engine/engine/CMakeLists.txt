@@ -389,7 +389,7 @@ if(WITH_OPUS)
   list(APPEND ENGINE_SOUND_LIBS opus decoder_opus)
 endif()
 
-set(ENGINE_EXTRA_LIBS crashext liveupdate ${ENGINE_FONT_LIBS})
+set(ENGINE_EXTRA_LIBS crashext liveupdate blazium_games ${ENGINE_FONT_LIBS})
 if(TARGET_PLATFORM MATCHES "android")
   list(APPEND ENGINE_EXTRA_LIBS unwind)
 endif()
@@ -427,7 +427,7 @@ else()
   defold_get_physics_libraries(ENGINE_PHYSICS_LIBS)
 endif()
 set(ENGINE_EXPORTED_SYMBOLS
-  DefaultSoundDevice AudioDecoderWav CrashExt LiveUpdateExt
+  DefaultSoundDevice AudioDecoderWav CrashExt LiveUpdateExt BlaziumGamesExt
   ScriptBox2DExt ${ENGINE_3D_SCRIPT_SYMBOL} ScriptImageExt ScriptMaterialExt ScriptModelExt ScriptTypesExt ScriptHttp ScriptFont
   ScriptLibParticleFX ScriptLibTileMap)
 if(DEFOLD_PLATFORM_SUPPORTS_COMPUTE)
@@ -462,7 +462,7 @@ if(TARGET_PLATFORM MATCHES "^(wasm-web|wasm_pthread-web)$")
   list(APPEND ENGINE_PROFILE_SYMBOLS ProfilerJS)
 endif()
 
-set(ENGINE_WEB_LIBS library_sys.js library_script.js library_render.js)
+set(ENGINE_WEB_LIBS library_sys.js library_script.js library_render.js library_blazium_games.js)
 if(NOT WITH_OPENAL)
   list(APPEND ENGINE_WEB_LIBS library_sound.js)
 endif()
