@@ -11,6 +11,8 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -39,16 +41,24 @@ struct Result {
     std::string json() const;
 };
 
+// Reads the answer of window.Blazium, with the page's own error code.
+Result page_answer(const std::string& text);
+
 struct Host {
     virtual ~Host() = default;
     virtual bool has_blazium() const = 0;
     virtual Result godot_call(const std::string& method, const std::string& params_json) = 0;
     virtual Result post_token(const std::string& url, const std::string& audience) = 0;
+    // The page answers later. godot_start returns an id, or 0 when it cannot start the call.
+    // godot_result returns false until the answer to that id is there, and gives it out once.
+    virtual int godot_start(const std::string&, const std::string&) { return 0; }
+    virtual bool godot_result(int, Result&) { return false; }
 };
 
 struct HttpResponse {
     int status = 0;
     std::string body;
+    int retry_after_seconds = 0;
 };
 
 struct HttpRequest {
@@ -57,10 +67,14 @@ struct HttpRequest {
     std::string body;
     std::string idempotency_key;
     std::string authorization;
+    std::map<std::string, std::string> headers;
     int attempt = 0;
 };
 
 using HttpSend = std::function<HttpResponse(const HttpRequest&)>;
+// Starts a request and returns at once. The callback may run on another thread. False means the
+// request was not started and the callback will not run.
+using HttpStart = std::function<bool(const HttpRequest&, std::function<void(const HttpResponse&)>)>;
 // A platform socket. Return false when this build cannot open one; the client then uses HTTPS.
 using SocketSend = std::function<bool(const std::string& url, const std::string& protocols, const std::string& outbound, std::string& inbound)>;
 
@@ -97,6 +111,7 @@ struct SapiAttempt {
 
 SapiAttempt sapi_attempt(int status, int attempt, int max_retries);
 std::string new_idempotency_key();
+std::string new_random_hex32();
 
 struct Envelope {
     int v = 1;
@@ -139,6 +154,25 @@ struct CallInput {
     int64_t now_ms = 0;
 };
 
+enum class ConsentState {
+    Unknown,
+    Granted,
+    Denied,
+};
+
+struct QueuedEvent {
+    std::string event_id;
+    std::string event_name;
+    int64_t queued_at_sec = 0;
+    int priority = 1;
+    std::string payload_json;
+};
+
+struct EventBatch;
+
+// The last bug report. A network thread may finish it, so it has its own lock.
+struct BugReport;
+
 class Client {
 public:
     explicit Client(HttpSend send = {});
@@ -147,13 +181,56 @@ public:
     LobbySession& lobby() { return lobby_; }
     void set_listener(std::function<void(const std::string&, const std::string&)> listener);
     void set_socket(SocketSend socket);
+    void set_http(HttpStart http);
+    // Gets one line for each event in test mode. The bool is true for a warning.
+    void set_log(std::function<void(bool, const std::string&)> log);
+    // A debug engine is what the Defold editor runs. Its events are tests, unless configure_analytics says otherwise.
+    void set_debug_engine(bool debug);
+    void update(int64_t now_ms = 0);
+    void set_storage_dir(const std::string& dir);
+    std::string storage_dir() const { return storage_dir_; }
     void emit(const std::string& event, const std::string& json);
     static bool known_event(const std::string& event);
 
 private:
     Result connect_dispatch(const CallInput& in);
     Result connect_lobby(const CallInput& in);
+    Result analytics_dispatch(const CallInput& in);
+    Result report_bug(const CallInput& in, Host* host);
+    Result bug_report_result(Host* host);
+    std::string game_uid() const { return connect_game_uid_.empty() ? app_id_ : connect_game_uid_; }
+    void ensure_analytics_loaded(int64_t now_sec);
+    void load_state_from_disk();
+    void save_state_to_disk() const;
+    void load_queue_from_disk(int64_t now_sec);
+    void save_queue_to_disk() const;
+    void prune_and_cap_queue(int64_t now_sec);
+    std::string resolved_storage_dir() const;
+    std::string ensure_session_id();
+    bool consent_allows_tracking() const;
+    bool can_use_install_id() const;
+    Result enqueue_analytics_event(const std::string& event_name,
+                                   const std::vector<std::pair<std::string, std::string>>& typed_fields,
+                                   const std::string& extra_object_json,
+                                   int64_t now_sec,
+                                   const std::string& override_session_id = "",
+                                   int64_t override_client_time = 0);
+    Result flush_analytics_queue(int64_t now_ms, bool force);
+    HttpRequest next_batch(int64_t now_sec, std::vector<std::pair<std::string, std::string>>& events) const;
+    Result settle_batch(const std::vector<std::pair<std::string, std::string>>& events, const HttpResponse& resp, int64_t now_ms,
+                        size_t& sent, size_t& rejected);
+    void log_test_answer(const std::vector<std::pair<std::string, std::string>>& events, const HttpResponse& resp) const;
+    void take_batch_answer(int64_t now_ms);
+    std::string game_uid_for_events() const { return app_id_.empty() ? connect_game_uid_ : app_id_; }
+
     HttpSend send_;
+    HttpStart http_;
+    std::function<void(bool, const std::string&)> log_;
+    std::shared_ptr<EventBatch> sending_;
+    int64_t last_send_ms_ = 0;
+    std::shared_ptr<BugReport> bug_;
+    int bug_call_ = 0;
+    bool native_ready_ = false;
     SocketSend socket_;
     TokenCache tokens_;
     LobbySession lobby_;
@@ -164,6 +241,42 @@ private:
     std::string connect_secret_;
     std::string connect_jwt_;
     std::string connect_game_uid_;
+
+    // Persistent analytics state & disk-backed queue.
+    std::string storage_dir_;
+    bool analytics_loaded_ = false;
+    ConsentState consent_ = ConsentState::Unknown;
+    bool require_consent_ = true;
+    std::string app_id_;
+    std::string build_id_;
+    std::string app_version_;
+    std::string engine_version_;
+    std::string os_version_;
+    std::string language_;
+    std::string config_version_;
+    std::string test_version_;
+    std::string player_group_;
+    std::string current_screen_;
+    std::string endpoint_ = "https://api.blazium.online/api/v1/public/events";
+    bool debug_build_ = false;
+    bool editor_ = false;
+    bool editor_test_ = false;
+    std::string install_id_;
+    std::string session_id_;
+    bool session_active_ = false;
+    int64_t session_started_sec_ = 0;
+    int64_t total_playtime_seconds_ = 0;
+    int64_t session_count_ = 0;
+    std::map<std::string, int64_t> level_attempts_;
+    std::map<std::string, std::string> global_fields_json_;
+    std::vector<QueuedEvent> queue_;
+    size_t max_queue_bytes_ = 5 * 1024 * 1024;
+    size_t max_queue_events_ = 5000;
+    int64_t max_queue_age_sec_ = 7 * 86400;
+    size_t flush_threshold_ = 50;
+    bool reporting_off_ = false; // the service said 4033, for this run of the game
+    int retry_failures_ = 0;
+    int64_t next_retry_ms_ = 0;
 };
 
 const char* const* event_names();
